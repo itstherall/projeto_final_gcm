@@ -81,7 +81,7 @@ class EstoqueService:
             raise DadosInvalidosError("A quantidade deve ser maior que zero.")
 
         produto = self.buscar_produto(codigo)
-        produto.estoque += quantidade
+        produto.estoque -= quantidade
 
         return self._repository.salvar(produto)
 
