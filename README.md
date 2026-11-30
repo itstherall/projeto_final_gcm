@@ -353,8 +353,14 @@ Os testes devem cobrir, no mínimo:
 Para executar os testes com `pytest`:
 
 ``` bash
-pytest
+pytest -v
 ```
+
+O repositório conta com três workflows no GitHub Actions:
+
+- Workflow 1 - Build: checagem sintática rápida em todo push para branches `feature/**`.
+- Workflow 2 - Validação do Pull Request: build e execução dos testes unitários sobre o merge simulado antes de integrar na `develop` (obrigatório via regra de proteção).
+- Workflow 3 - Marcação da Configuração Integrada: cria/atualiza automaticamente a `tag build-<nome-da-branch>` após merge de PR `feature/**` na `develop`.
 
 ## Observações
 
