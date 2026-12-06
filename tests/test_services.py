@@ -187,6 +187,44 @@ def test_venda_com_estoque_insuficiente_nao_altera_estoque_de_nenhum_item(
     assert service.buscar_produto(123).estoque == 10
     assert service.buscar_produto(456).estoque == 3
 
+# --- Validação de Valores Inválidos (Bug 2) ---
+
+
+def test_cadastrar_produto_preco_negativo_nao_cadastra_produto(
+    service: EstoqueService,
+) -> None:
+    with pytest.raises(DadosInvalidosError):
+        service.cadastrar_produto(701, -0.01)
+
+    with pytest.raises(ProdutoNaoEncontradoError):
+        service.buscar_produto(701)
+
+
+def test_cadastrar_produto_preco_zero_permitido(service: EstoqueService) -> None:
+    produto = service.cadastrar_produto(702, 0.0)
+    assert produto.preco == Decimal("0.0")
+
+
+def test_entrada_saida_e_venda_quantidade_nao_positiva_nao_alteram_estoque(
+    service: EstoqueService,
+) -> None:
+    service.cadastrar_produto(703, 40.00)
+    service.entrada_estoque(703, 10)
+
+    for qtd_invalida in (0, -3):
+        with pytest.raises(DadosInvalidosError):
+            service.entrada_estoque(703, qtd_invalida)
+        assert service.buscar_produto(703).estoque == 10
+
+        with pytest.raises(DadosInvalidosError):
+            service.saida_estoque(703, qtd_invalida)
+        assert service.buscar_produto(703).estoque == 10
+
+        with pytest.raises(DadosInvalidosError):
+            service.realizar_venda([{"codigo": 703, "quantidade": qtd_invalida}])
+        assert service.buscar_produto(703).estoque == 10
+
+
 # --- Produto Destaque e Tipos (v1.1) ---
 
 
@@ -236,11 +274,13 @@ def test_venda_incrementa_popularidade_produto_destaque(
     service.realizar_venda([{"codigo": 201, "quantidade": 9}])
     assert service.buscar_produto(201).popularidade == 15
 
-    # --- Produto Importado e Reajuste (v1.1) ---
+
+# --- Produto Importado e Reajuste (v1.1) ---
 
 
 def test_reajuste_aplica_apenas_aos_produtos_importados(
-    service: EstoqueService) -> None:
+    service: EstoqueService,
+) -> None:
     service.cadastrar_produto(401, 100.00, tipo="NORMAL")
     service.cadastrar_produto(402, 150.00, tipo="DESTAQUE")
     service.cadastrar_produto(403, 200.00, tipo="IMPORTADO")

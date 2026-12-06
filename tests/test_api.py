@@ -47,6 +47,28 @@ def test_api_venda_estoque_insuficiente_retorna_409_e_preserva_estoques(client) 
     assert client.get("/loja/produto/123/estoque").get_json()["estoque"] == 10
     assert client.get("/loja/produto/456/estoque").get_json()["estoque"] == 3
 
+def test_api_valores_invalidos_retornam_400_sem_alterar_dados(client) -> None:
+    # Preço negativo no cadastro -> 400 e produto não existe (404 na consulta)
+    resp_cadastro = client.post("/loja/produto", json={"codigo": 801, "preco": -15.0})
+    assert resp_cadastro.status_code == 400
+    assert client.get("/loja/produto/801/estoque").status_code == 404
+
+    # Produto válido com estoque inicial 10
+    client.post("/loja/produto", json={"codigo": 802, "preco": 30.0})
+    client.put("/loja/produto/802/entrada", json={"quantidade": 10})
+
+    # Entrada, saída e venda com quantidade <= 0 -> 400 e estoque permanece 10
+    for qtd in (0, -2):
+        assert client.put("/loja/produto/802/entrada", json={"quantidade": qtd}).status_code == 400
+        assert client.put("/loja/produto/802/saida", json={"quantidade": qtd}).status_code == 400
+        assert (
+            client.post(
+                "/loja/venda", json={"itens": [{"codigo": 802, "quantidade": qtd}]}
+            ).status_code == 400
+        )
+        assert client.get("/loja/produto/802/estoque").get_json()["estoque"] == 10
+
+
 def test_api_produto_destaque_cadastro_e_popularidade(client) -> None:
     resp_cadastro = client.post(
         "/loja/produto",
@@ -63,6 +85,7 @@ def test_api_produto_destaque_cadastro_e_popularidade(client) -> None:
         json={"itens": [{"codigo": 301, "quantidade": 54}]},
     )
     assert resp_venda.status_code == 201
+
 
 def test_api_reajuste_produtos_importados_retorna_200(client) -> None:
     client.post("/loja/produto", json={"codigo": 501, "preco": 100.00, "tipo": "NORMAL"})
