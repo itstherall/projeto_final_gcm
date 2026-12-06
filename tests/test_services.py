@@ -4,6 +4,7 @@ import pytest
 
 from app.services.estoque_service import (
     DadosInvalidosError,
+    EstoqueInsuficienteError,
     EstoqueService,
     ProdutoJaExisteError,
     ProdutoNaoEncontradoError,
@@ -104,16 +105,17 @@ def test_saida_estoque_produto_inexistente_lanca_erro(service: EstoqueService) -
         service.saida_estoque(999, 3)
 
 
-def test_saida_estoque_maior_que_disponivel_permite_estoque_negativo(
+def test_saida_estoque_maior_que_disponivel_nao_altera_estoque(
     service: EstoqueService,
 ) -> None:
     service.cadastrar_produto(123, 59.90)
     service.entrada_estoque(123, 5)
 
-    produto = service.saida_estoque(123, 8)
+    with pytest.raises(EstoqueInsuficienteError) as exc_info:
+        service.saida_estoque(123, 8)
 
-    assert produto.estoque == -3
-    assert service.buscar_produto(123).estoque == -3
+    assert str(exc_info.value) == "Estoque insuficiente para o produto 123"
+    assert service.buscar_produto(123).estoque == 5
 
 
 # --- Venda ---
@@ -164,3 +166,23 @@ def test_venda_lista_vazia_ou_invalida_lanca_erro(service: EstoqueService) -> No
 
     with pytest.raises(DadosInvalidosError):
         service.realizar_venda([{"codigo": 123, "quantidade": 1.5}])
+
+def test_venda_com_estoque_insuficiente_nao_altera_estoque_de_nenhum_item(
+    service: EstoqueService,
+) -> None:
+    service.cadastrar_produto(123, 59.90)
+    service.cadastrar_produto(456, 69.90)
+    service.entrada_estoque(123, 10)
+    service.entrada_estoque(456, 3)
+
+    with pytest.raises(EstoqueInsuficienteError) as exc_info:
+        service.realizar_venda(
+            [
+                {"codigo": 123, "quantidade": 2},
+                {"codigo": 456, "quantidade": 5},
+            ]
+        )
+
+    assert str(exc_info.value) == "Estoque insuficiente para o produto 456"
+    assert service.buscar_produto(123).estoque == 10
+    assert service.buscar_produto(456).estoque == 3
