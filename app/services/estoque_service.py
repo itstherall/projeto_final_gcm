@@ -31,8 +31,11 @@ class EstoqueService:
             raise DadosInvalidosError("O campo 'preco' deve ser um número decimal válido.")
 
         preco_decimal = preco if isinstance(preco, Decimal) else Decimal(str(preco))
-        if not preco_decimal.is_finite() or preco_decimal < 0:
+        if not preco_decimal.is_finite():
             raise DadosInvalidosError("O campo 'preco' deve ser um número decimal válido.")
+
+        if preco_decimal < 0:
+            raise DadosInvalidosError("O campo 'preco' não pode ser negativo.")
 
         if self._repository.existe(codigo):
             raise ProdutoJaExisteError(f"Já existe produto com o código {codigo}.")
@@ -61,7 +64,7 @@ class EstoqueService:
             raise DadosInvalidosError("O campo 'quantidade' deve ser um número inteiro.")
 
         if quantidade <= 0:
-            raise DadosInvalidosError("O campo 'quantidade' deve ser um número inteiro positivo.")
+            raise DadosInvalidosError("O campo 'quantidade' deve ser maior que zero.")
 
         produto = self._repository.buscar_por_codigo(codigo)
 
@@ -80,7 +83,7 @@ class EstoqueService:
             raise DadosInvalidosError("A quantidade deve ser um número inteiro.")
 
         if quantidade <= 0:
-            raise DadosInvalidosError("A quantidade deve ser maior que zero.")
+            raise DadosInvalidosError("O campo 'quantidade' deve ser maior que zero.")
 
         produto = self.buscar_produto(codigo)
 
@@ -118,9 +121,7 @@ class EstoqueService:
                 raise DadosInvalidosError("O campo 'quantidade' deve ser um número inteiro.")
 
             if quantidade <= 0:
-                raise DadosInvalidosError(
-                    "O campo 'quantidade' deve ser um número inteiro positivo."
-                )
+                raise DadosInvalidosError("O campo 'quantidade' deve ser maior que zero.")
 
             itens_validados.append((codigo, quantidade))
 
