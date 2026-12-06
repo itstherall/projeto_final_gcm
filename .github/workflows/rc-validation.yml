@@ -21,20 +21,30 @@ jobs:
         run: |
           TAG="${GITHUB_REF_NAME}"
 
+          echo "Tag recebida: $TAG"
+          echo "Commit da tag:"
+          git rev-parse "refs/tags/${TAG}^{commit}"
+
+          echo "Branches remotas disponíveis:"
+          git branch -r
+
+          echo "Branches que contêm a tag:"
+          git branch -r --contains "refs/tags/${TAG}^{commit}"
+
           git fetch origin \
             '+refs/heads/*:refs/remotes/origin/*'
 
-          BRANCHES=$(git branch -r --contains "$TAG" \
-            | sed 's/^[ *]*//' \
-            | grep -E '^origin/release/.+$' || true)
+          BRANCHES=$(git branch -r --contains "refs/tags/${TAG}^{commit}")
 
-          if [ -z "$BRANCHES" ]; then
+          echo "Resultado após fetch:"
+          echo "$BRANCHES"
+
+          if ! echo "$BRANCHES" | grep -Eq 'origin/release/[^ ]+'; then
             echo "Erro: A tag $TAG não pertence a uma branch release/**"
             exit 1
           fi
 
           echo "Tag $TAG pertence a uma branch de release."
-          echo "$BRANCHES"
 
       - name: Configurar Python
         uses: actions/setup-python@v7
