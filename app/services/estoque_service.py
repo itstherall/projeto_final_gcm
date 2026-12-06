@@ -15,6 +15,8 @@ class ProdutoJaExisteError(Exception):
 class ProdutoNaoEncontradoError(Exception):
     """Lançada quando um produto não é encontrado no repositório."""
 
+class EstoqueInsuficienteError(Exception):
+    """Lançada quando não há estoque suficiente para a operação."""
 
 class EstoqueService:
     def __init__(self, repository: Optional[ProdutoRepository] = None) -> None:
@@ -70,7 +72,6 @@ class EstoqueService:
 
     # SAIDA PRODUTO:
     def saida_estoque(self, codigo: object, quantidade: object) -> Produto:
-        # Validação dos campos 'codigo' e 'quantidade':
         if not isinstance(codigo, int) or isinstance(codigo, bool):
             raise DadosInvalidosError("O código deve ser um número inteiro.")
 
@@ -81,6 +82,12 @@ class EstoqueService:
             raise DadosInvalidosError("A quantidade deve ser maior que zero.")
 
         produto = self.buscar_produto(codigo)
+
+        if produto.estoque < quantidade:
+            raise EstoqueInsuficienteError(
+                f"Estoque insuficiente para o produto {codigo}"
+            )
+
         produto.estoque -= quantidade
 
         return self._repository.salvar(produto)
@@ -126,6 +133,22 @@ class EstoqueService:
                     )
                 produtos_por_codigo[codigo] = produto
 
+        # Validar o estoque de todos os produtos antes de realizar a venda.
+        quantidades_por_codigo = {}
+
+        for codigo, quantidade in itens_validados:
+            quantidades_por_codigo[codigo] = (
+                quantidades_por_codigo.get(codigo, 0) + quantidade
+            )
+
+        for codigo, quantidade_total in quantidades_por_codigo.items():
+            produto = produtos_por_codigo[codigo]
+
+            if produto.estoque < quantidade_total:
+                raise EstoqueInsuficienteError(
+                    f"Estoque insuficiente para o produto {codigo}"
+                )
+            
         total = Decimal("0")
         itens_resposta = []
         for codigo, quantidade in itens_validados:
