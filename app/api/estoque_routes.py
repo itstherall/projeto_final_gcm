@@ -2,6 +2,7 @@ from flask import Blueprint, jsonify, request
 
 from app.services.estoque_service import (
     DadosInvalidosError,
+    EstoqueInsuficienteError,
     EstoqueService,
     ProdutoJaExisteError,
     ProdutoNaoEncontradoError,
@@ -94,6 +95,8 @@ def create_estoque_blueprint(service: EstoqueService) -> Blueprint:
             return jsonify({"erro": str(exc)}), 400
         except ProdutoNaoEncontradoError as exc:
             return jsonify({"erro": str(exc)}), 404
+        except EstoqueInsuficienteError as exc:
+            return jsonify({"erro": str(exc)}), 409
 
         return jsonify({
             "codigo": produto.codigo,
@@ -116,6 +119,8 @@ def create_estoque_blueprint(service: EstoqueService) -> Blueprint:
             return jsonify({"erro": str(exc)}), 400
         except ProdutoNaoEncontradoError as exc:
             return jsonify({"erro": str(exc)}), 404
+        except EstoqueInsuficienteError as exc:
+            return jsonify({"erro": str(exc)}), 409
 
         return jsonify(resultado), 201
 
