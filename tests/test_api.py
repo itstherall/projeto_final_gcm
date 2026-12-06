@@ -67,3 +67,35 @@ def test_api_valores_invalidos_retornam_400_sem_alterar_dados(client) -> None:
             ).status_code == 400
         )
         assert client.get("/loja/produto/802/estoque").get_json()["estoque"] == 10
+
+
+def test_api_produto_destaque_cadastro_e_popularidade(client) -> None:
+    resp_cadastro = client.post(
+        "/loja/produto",
+        json={"codigo": 301, "preco": 99.90, "tipo": "DESTAQUE"},
+    )
+    assert resp_cadastro.status_code == 201
+    body = resp_cadastro.get_json()
+    assert body["tipo"] == "DESTAQUE"
+    assert body["popularidade"] == 10
+
+    client.put("/loja/produto/301/entrada", json={"quantidade": 60})
+    resp_venda = client.post(
+        "/loja/venda",
+        json={"itens": [{"codigo": 301, "quantidade": 54}]},
+    )
+    assert resp_venda.status_code == 201
+
+
+def test_api_reajuste_produtos_importados_retorna_200(client) -> None:
+    client.post("/loja/produto", json={"codigo": 501, "preco": 100.00, "tipo": "NORMAL"})
+    client.post("/loja/produto", json={"codigo": 502, "preco": 200.00, "tipo": "IMPORTADO"})
+
+    resp = client.put("/loja/produto/reajuste", json={"taxa": 10.5})
+    assert resp.status_code == 200
+
+    dados = resp.get_json()
+    assert len(dados) == 1
+    assert dados[0]["codigo"] == 502
+    assert dados[0]["tipo"] == "IMPORTADO"
+    assert dados[0]["preco"] == 221.0

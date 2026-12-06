@@ -187,7 +187,6 @@ def test_venda_com_estoque_insuficiente_nao_altera_estoque_de_nenhum_item(
     assert service.buscar_produto(123).estoque == 10
     assert service.buscar_produto(456).estoque == 3
 
-
 # --- Validação de Valores Inválidos (Bug 2) ---
 
 
@@ -207,7 +206,8 @@ def test_cadastrar_produto_preco_zero_permitido(service: EstoqueService) -> None
 
 
 def test_entrada_saida_e_venda_quantidade_nao_positiva_nao_alteram_estoque(
-    service: EstoqueService) -> None:
+    service: EstoqueService,
+) -> None:
     service.cadastrar_produto(703, 40.00)
     service.entrada_estoque(703, 10)
 
@@ -223,3 +223,78 @@ def test_entrada_saida_e_venda_quantidade_nao_positiva_nao_alteram_estoque(
         with pytest.raises(DadosInvalidosError):
             service.realizar_venda([{"codigo": 703, "quantidade": qtd_invalida}])
         assert service.buscar_produto(703).estoque == 10
+
+
+# --- Produto Destaque e Tipos (v1.1) ---
+
+
+def test_cadastrar_produto_tipos_e_popularidade_inicial(
+    service: EstoqueService,
+) -> None:
+    normal = service.cadastrar_produto(101, 25.00)
+    destaque = service.cadastrar_produto(102, 80.00, tipo="DESTAQUE")
+    importado = service.cadastrar_produto(103, 150.00, tipo="IMPORTADO")
+
+    assert normal.tipo == "NORMAL"
+    assert normal.popularidade is None
+
+    assert destaque.tipo == "DESTAQUE"
+    assert destaque.popularidade == 10
+
+    assert importado.tipo == "IMPORTADO"
+    assert importado.popularidade is None
+
+
+def test_cadastrar_produto_tipo_invalido_lanca_erro(
+    service: EstoqueService,
+) -> None:
+    with pytest.raises(DadosInvalidosError):
+        service.cadastrar_produto(104, 30.00, tipo="PROMOCIONAL")
+
+
+def test_venda_incrementa_popularidade_produto_destaque(
+    service: EstoqueService,
+) -> None:
+    service.cadastrar_produto(201, 50.00, tipo="DESTAQUE")
+    service.cadastrar_produto(202, 20.00, tipo="NORMAL")
+    service.entrada_estoque(201, 100)
+    service.entrada_estoque(202, 100)
+
+    # Venda de 54 unidades -> +5 pontos (10 + 5 = 15)
+    service.realizar_venda(
+        [
+            {"codigo": 201, "quantidade": 54},
+            {"codigo": 202, "quantidade": 30},
+        ]
+    )
+    assert service.buscar_produto(201).popularidade == 15
+    assert service.buscar_produto(202).popularidade is None
+
+    # Venda abaixo de 10 unidades -> +0 pontos (mantém 15)
+    service.realizar_venda([{"codigo": 201, "quantidade": 9}])
+    assert service.buscar_produto(201).popularidade == 15
+
+
+# --- Produto Importado e Reajuste (v1.1) ---
+
+
+def test_reajuste_aplica_apenas_aos_produtos_importados(
+    service: EstoqueService,
+) -> None:
+    service.cadastrar_produto(401, 100.00, tipo="NORMAL")
+    service.cadastrar_produto(402, 150.00, tipo="DESTAQUE")
+    service.cadastrar_produto(403, 200.00, tipo="IMPORTADO")
+    service.cadastrar_produto(404, 50.00, tipo="IMPORTADO")
+
+    atualizados = service.reajustar_produtos_importados(10.5)
+
+    assert len(atualizados) == 2
+    assert service.buscar_produto(401).preco == Decimal("100.00")
+    assert service.buscar_produto(402).preco == Decimal("150.00")
+    assert service.buscar_produto(403).preco == Decimal("221.00")
+    assert service.buscar_produto(404).preco == Decimal("55.25")
+
+
+def test_reajuste_taxa_invalida_lanca_erro(service: EstoqueService) -> None:
+    with pytest.raises(DadosInvalidosError):
+        service.reajustar_produtos_importados("10.5")
