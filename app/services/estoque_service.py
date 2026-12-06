@@ -1,7 +1,11 @@
 from decimal import Decimal
 from typing import Optional, Dict
 
-from app.repositories.produto_repository import Produto, ProdutoRepository
+from app.repositories.produto_repository import (
+    Produto,
+    ProdutoRepository,
+    TIPOS_PRODUTO_VALIDOS,
+)
 
 
 class DadosInvalidosError(ValueError):
@@ -23,7 +27,8 @@ class EstoqueService:
     def __init__(self, repository: Optional[ProdutoRepository] = None) -> None:
         self._repository = repository if repository is not None else ProdutoRepository()
 
-    def cadastrar_produto(self, codigo: object, preco: object) -> Produto:
+    def cadastrar_produto(
+            self, codigo: object, preco: object, tipo: object = "NORMAL") -> Produto:
         if not isinstance(codigo, int) or isinstance(codigo, bool):
             raise DadosInvalidosError("O campo 'codigo' deve ser um número inteiro.")
 
@@ -34,10 +39,15 @@ class EstoqueService:
         if not preco_decimal.is_finite() or preco_decimal < 0:
             raise DadosInvalidosError("O campo 'preco' deve ser um número decimal válido.")
 
+        if not isinstance(tipo, str) or tipo not in TIPOS_PRODUTO_VALIDOS:
+            raise DadosInvalidosError(
+                "O tipo do produto deve ser NORMAL, DESTAQUE ou IMPORTADO."
+            )
+
         if self._repository.existe(codigo):
             raise ProdutoJaExisteError(f"Já existe produto com o código {codigo}.")
 
-        produto = Produto(codigo=codigo, preco=preco_decimal, estoque=0)
+        produto = Produto(codigo=codigo, preco=preco_decimal, estoque=0, tipo=tipo)
         return self._repository.salvar(produto)
 
     # BUSCA PRODUTO:
@@ -146,14 +156,13 @@ class EstoqueService:
                 raise EstoqueInsuficienteError(
                     f"Estoque insuficiente para o produto {codigo}"
                 )
-        
+
         total = Decimal("0")
         itens_resposta = []
         for codigo, quantidade in itens_validados:
             produto = produtos_por_codigo[codigo]
             produto.estoque -= quantidade
             self._repository.salvar(produto)
-
             subtotal = produto.preco * quantidade
             total += subtotal
             itens_resposta.append({
@@ -163,6 +172,12 @@ class EstoqueService:
                 "estoque": produto.estoque,
             })
 
+        for codigo, quantidade_total in quantidades_por_codigo.items():
+            produto = produtos_por_codigo[codigo]
+            if produto.tipo == "DESTAQUE":
+                pontos_ganhos = quantidade_total // 10
+                produto.popularidade = (produto.popularidade or 10) + pontos_ganhos
+                self._repository.salvar(produto)
         return {
             "total": float(total),
             "itens": itens_resposta,
