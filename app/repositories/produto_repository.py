@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Dict, Optional
+from typing import Dict, Optional, List
 
 TIPOS_PRODUTO_VALIDOS = ("NORMAL", "DESTAQUE", "IMPORTADO")
 
@@ -42,3 +42,6 @@ class ProdutoRepository:
     def salvar(self, produto: Produto) -> Produto:
         self._produtos[produto.codigo] = produto
         return produto
+
+    def listar_todos(self) -> List[Produto]:
+        return list(self._produtos.values())

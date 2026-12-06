@@ -1,5 +1,5 @@
-from decimal import Decimal
-from typing import Optional, Dict
+from decimal import Decimal, ROUND_HALF_UP
+from typing import Optional, Dict, List
 
 from app.repositories.produto_repository import (
     Produto,
@@ -182,3 +182,25 @@ class EstoqueService:
             "total": float(total),
             "itens": itens_resposta,
         }
+
+    # REAJUSTE DE PRODUTOS IMPORTADOS:
+    def reajustar_produtos_importados(self, taxa: object) -> List[Produto]:
+        if isinstance(taxa, bool) or not isinstance(taxa, (int, float, Decimal)):
+            raise DadosInvalidosError("O campo 'taxa' deve ser um número decimal válido.")
+
+        taxa_decimal = taxa if isinstance(taxa, Decimal) else Decimal(str(taxa))
+        if not taxa_decimal.is_finite() or taxa_decimal <= Decimal("-100"):
+            raise DadosInvalidosError("O campo 'taxa' deve ser um número decimal válido.")
+
+        fator = Decimal("1") + (taxa_decimal / Decimal("100"))
+        importados_atualizados: List[Produto] = []
+
+        for produto in self._repository.listar_todos():
+            if produto.tipo == "IMPORTADO":
+                produto.preco = (produto.preco * fator).quantize(
+                    Decimal("0.01"), rounding=ROUND_HALF_UP
+                )
+                self._repository.salvar(produto)
+                importados_atualizados.append(produto)
+
+        return importados_atualizados
