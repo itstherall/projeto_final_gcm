@@ -2,19 +2,31 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Dict, Optional
 
+TIPOS_PRODUTO_VALIDOS = ("NORMAL", "DESTAQUE", "IMPORTADO")
+
 
 @dataclass
 class Produto:
     codigo: int
     preco: Decimal
     estoque: int = 0
+    tipo: str = "NORMAL"
+    popularidade: Optional[int] = None
+
+    def __post_init__(self) -> None:
+        if self.tipo == "DESTAQUE" and self.popularidade is None:
+            self.popularidade = 10
 
     def to_dict(self) -> dict:
-        return {
+        dados = {
             "codigo": self.codigo,
             "preco": float(self.preco),
             "estoque": self.estoque,
+            "tipo": self.tipo,
         }
+        if self.tipo == "DESTAQUE":
+            dados["popularidade"] = self.popularidade
+        return dados
 
 
 class ProdutoRepository:
