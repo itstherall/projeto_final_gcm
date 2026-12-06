@@ -46,3 +46,20 @@ def test_api_venda_estoque_insuficiente_retorna_409_e_preserva_estoques(client) 
 
     assert client.get("/loja/produto/123/estoque").get_json()["estoque"] == 10
     assert client.get("/loja/produto/456/estoque").get_json()["estoque"] == 3
+
+def test_api_produto_destaque_cadastro_e_popularidade(client) -> None:
+    resp_cadastro = client.post(
+        "/loja/produto",
+        json={"codigo": 301, "preco": 99.90, "tipo": "DESTAQUE"},
+    )
+    assert resp_cadastro.status_code == 201
+    body = resp_cadastro.get_json()
+    assert body["tipo"] == "DESTAQUE"
+    assert body["popularidade"] == 10
+
+    client.put("/loja/produto/301/entrada", json={"quantidade": 60})
+    resp_venda = client.post(
+        "/loja/venda",
+        json={"itens": [{"codigo": 301, "quantidade": 54}]},
+    )
+    assert resp_venda.status_code == 201
