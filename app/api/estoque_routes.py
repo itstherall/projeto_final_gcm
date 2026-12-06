@@ -41,6 +41,23 @@ def create_estoque_blueprint(service: EstoqueService) -> Blueprint:
 
         return jsonify(produto.to_dict()), 201
 
+    # Reajuste percentual de produtos importados:
+    @estoque_bp.put("/loja/produto/reajuste")
+    def reajustar_produtos_importados():
+        dados = request.get_json(silent=True)
+        if not isinstance(dados, dict):
+            return jsonify({"erro": "Corpo da requisição deve ser um JSON válido."}), 400
+
+        if "taxa" not in dados:
+            return jsonify({"erro": "O campo 'taxa' é obrigatório."}), 400
+
+        try:
+            atualizados = service.reajustar_produtos_importados(dados["taxa"])
+        except DadosInvalidosError as exc:
+            return jsonify({"erro": str(exc)}), 400
+
+        return jsonify([produto.to_dict() for produto in atualizados]), 200
+
     # Busca de produto / consulta de estoque:
     @estoque_bp.get("/loja/produto/<codigo>/estoque")
     def consultar_estoque(codigo):
