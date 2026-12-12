@@ -1,0 +1,39 @@
+name: Workflow 3 - Marcação da Configuração Integrada
+
+on:
+  pull_request:
+    types:
+      - closed
+    branches:
+      - develop
+
+permissions:
+  contents: write
+
+jobs:
+  tag-on-merge:
+    name: Criar e publicar tag de integração
+    if: github.event.pull_request.merged == true && startsWith(github.event.pull_request.head.ref, 'feature/')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout do commit de merge na develop
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+
+      - name: Criar e publicar tag de build
+        env:
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+        run: |
+          BRANCH_NAME="${HEAD_REF#feature/}"
+          TAG_NAME="build-${BRANCH_NAME}"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git tag -fa "${TAG_NAME}" "${MERGE_SHA}" -m "Tag de configuração integrada para ${HEAD_REF}"
+          git push --force origin "refs/tags/${TAG_NAME}"
+
+          echo "Tag '${TAG_NAME}' publicada apontando para ${MERGE_SHA}"

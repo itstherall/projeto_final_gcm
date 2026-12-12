@@ -1,0 +1,92 @@
+
+name: Workflow 4 - Validação de Release Candidate
+
+on:
+  push:
+    tags:
+      - 'rc-*.*.*'
+
+jobs:
+  validate-rc:
+    name: Build, testes e análise de qualidade
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Validar branch de release
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+
+          echo "Tag recebida: $TAG"
+          echo "Commit da tag:"
+          git rev-parse "refs/tags/${TAG}^{commit}"
+
+          echo "Branches remotas disponíveis:"
+          git branch -r
+
+          echo "Branches que contêm a tag:"
+          git branch -r --contains "refs/tags/${TAG}^{commit}"
+
+          git fetch origin \
+            '+refs/heads/*:refs/remotes/origin/*'
+
+          BRANCHES=$(git branch -r --contains "refs/tags/${TAG}^{commit}")
+
+          echo "Resultado após fetch:"
+          echo "$BRANCHES"
+
+          if ! echo "$BRANCHES" | grep -Eq 'origin/release/[^ ]+'; then
+            echo "Erro: A tag $TAG não pertence a uma branch release/**"
+            exit 1
+          fi
+
+          echo "Tag $TAG pertence a uma branch de release."
+
+      - name: Configurar Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Instalar dependências
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pylint
+
+      - name: Build / checagem sintática
+        run: python -m compileall -q app frontend tests run.py
+
+      - name: Executar testes unitários
+        run: pytest -v
+
+      - name: Análise de qualidade com Pylint
+        run: |
+          pylint app frontend tests run.py \
+            > quality-output.txt 2>&1 || true
+
+      - name: Preparar relatório de qualidade
+        if: always()
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+
+          if [ ! -f quality-output.txt ]; then
+            echo "Análise de qualidade não executada." \
+              > quality-output.txt
+          fi
+
+          echo "" >> quality-output.txt
+          echo "Release Candidate: $TAG" >> quality-output.txt
+
+          mv quality-output.txt "quality-${TAG}.txt"
+
+      - name: Publicar relatório de qualidade
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-${{ github.ref_name }}
+          path: quality-${{ github.ref_name }}.txt
