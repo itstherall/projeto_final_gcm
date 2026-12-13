@@ -18,7 +18,6 @@ class ProdutoNaoEncontradoError(Exception):
 class EstoqueInsuficienteError(Exception):
     """Lançada quando não há estoque suficiente para a operação."""
 
-
 class EstoqueService:
     def __init__(self, repository: Optional[ProdutoRepository] = None) -> None:
         self._repository = repository if repository is not None else ProdutoRepository()
