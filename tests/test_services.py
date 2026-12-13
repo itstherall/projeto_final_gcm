@@ -1,3 +1,4 @@
+
 from decimal import Decimal
 
 import pytest
@@ -25,6 +26,39 @@ def test_cadastrar_produto_sucesso(service: EstoqueService) -> None:
     assert produto.codigo == 123
     assert produto.preco == Decimal("59.90")
     assert produto.estoque == 0
+
+
+def test_cadastrar_produto_com_estoque_inicial(service: EstoqueService) -> None:
+    produto = service.cadastrar_produto(124, 59.90, estoque=20)
+
+    assert produto.codigo == 124
+    assert produto.estoque == 20
+    assert service.buscar_produto(124).estoque == 20
+
+
+def test_cadastrar_produto_com_estoque_inicial_zero(service: EstoqueService) -> None:
+    produto = service.cadastrar_produto(125, 59.90, estoque=0)
+
+    assert produto.estoque == 0
+
+
+def test_cadastrar_produto_com_estoque_negativo_lanca_erro(
+    service: EstoqueService,
+) -> None:
+    with pytest.raises(DadosInvalidosError):
+        service.cadastrar_produto(126, 59.90, estoque=-5)
+
+    with pytest.raises(ProdutoNaoEncontradoError):
+        service.buscar_produto(126)
+
+
+@pytest.mark.parametrize("estoque_invalido", [2.5, True, False])
+def test_cadastrar_produto_com_estoque_nao_inteiro_lanca_erro(
+    service: EstoqueService,
+    estoque_invalido: object,
+) -> None:
+    with pytest.raises(DadosInvalidosError):
+        service.cadastrar_produto(127, 59.90, estoque=estoque_invalido)
 
 
 def test_cadastrar_produto_codigo_duplicado_lanca_erro(service: EstoqueService) -> None:
@@ -167,6 +201,7 @@ def test_venda_lista_vazia_ou_invalida_lanca_erro(service: EstoqueService) -> No
     with pytest.raises(DadosInvalidosError):
         service.realizar_venda([{"codigo": 123, "quantidade": 1.5}])
 
+
 def test_venda_com_estoque_insuficiente_nao_altera_estoque_de_nenhum_item(
     service: EstoqueService,
 ) -> None:
@@ -186,6 +221,7 @@ def test_venda_com_estoque_insuficiente_nao_altera_estoque_de_nenhum_item(
     assert str(exc_info.value) == "Estoque insuficiente para o produto 456"
     assert service.buscar_produto(123).estoque == 10
     assert service.buscar_produto(456).estoque == 3
+
 
 # --- Validação de Valores Inválidos (Bug 2) ---
 

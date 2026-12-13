@@ -1,3 +1,4 @@
+
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Optional, Dict, List
 
@@ -19,6 +20,7 @@ class ProdutoJaExisteError(Exception):
 class ProdutoNaoEncontradoError(Exception):
     """Lançada quando um produto não é encontrado no repositório."""
 
+
 class EstoqueInsuficienteError(Exception):
     """Lançada quando não há estoque suficiente para a operação."""
 
@@ -28,7 +30,12 @@ class EstoqueService:
         self._repository = repository if repository is not None else ProdutoRepository()
 
     def cadastrar_produto(
-            self, codigo: object, preco: object, tipo: object = "NORMAL") -> Produto:
+        self,
+        codigo: object,
+        preco: object,
+        tipo: object = "NORMAL",
+        estoque: object = 0
+    ) -> Produto:
         if not isinstance(codigo, int) or isinstance(codigo, bool):
             raise DadosInvalidosError("O campo 'codigo' deve ser um número inteiro.")
 
@@ -47,10 +54,26 @@ class EstoqueService:
                 "O tipo do produto deve ser NORMAL, DESTAQUE ou IMPORTADO."
             )
 
+        if not isinstance(estoque, int) or isinstance(estoque, bool):
+            raise DadosInvalidosError(
+                "O campo 'estoque' deve ser um número inteiro."
+            )
+
+        if estoque < 0:
+            raise DadosInvalidosError(
+                "O campo 'estoque' não pode ser negativo."
+            )
+
         if self._repository.existe(codigo):
             raise ProdutoJaExisteError(f"Já existe produto com o código {codigo}.")
 
-        produto = Produto(codigo=codigo, preco=preco_decimal, estoque=0, tipo=tipo)
+        produto = Produto(
+            codigo=codigo,
+            preco=preco_decimal,
+            estoque=estoque,
+            tipo=tipo
+        )
+
         return self._repository.salvar(produto)
 
     # BUSCA PRODUTO:
@@ -179,6 +202,7 @@ class EstoqueService:
                 pontos_ganhos = quantidade_total // 10
                 produto.popularidade = (produto.popularidade or 10) + pontos_ganhos
                 self._repository.salvar(produto)
+
         return {
             "total": float(total),
             "itens": itens_resposta,

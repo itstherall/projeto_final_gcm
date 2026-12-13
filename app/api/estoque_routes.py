@@ -1,3 +1,4 @@
+
 from flask import Blueprint, jsonify, request
 
 from app.services.estoque_service import (
@@ -31,9 +32,15 @@ def create_estoque_blueprint(service: EstoqueService) -> Blueprint:
             return jsonify({"erro": "Os campos 'codigo' e 'preco' são obrigatórios."}), 400
 
         tipo = dados["tipo"] if "tipo" in dados else "NORMAL"
+        estoque = dados.get("estoque", 0)
 
         try:
-            produto = service.cadastrar_produto(dados["codigo"], dados["preco"], tipo)
+            produto = service.cadastrar_produto(
+                dados["codigo"],
+                dados["preco"],
+                tipo,
+                estoque
+            )
         except DadosInvalidosError as exc:
             return jsonify({"erro": str(exc)}), 400
         except ProdutoJaExisteError as exc:
