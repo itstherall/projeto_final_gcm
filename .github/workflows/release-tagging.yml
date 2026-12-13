@@ -1,0 +1,76 @@
+name: Workflow 6 - Marcação da Release
+
+on:
+  pull_request:
+    branches:
+      - main
+    types:
+      - closed
+
+permissions:
+  contents: write
+
+jobs:
+  tag-release:
+    name: Criar e publicar tag de release
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout do commit de merge com histórico de tags
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Configurar Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Calcular próxima versão semântica (rel-X.Y.Z)
+        id: calc
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          python - << 'EOF'
+          import os
+          import re
+          import subprocess
+
+          head_ref = os.environ["HEAD_REF"]
+          if not (head_ref.startswith("release/") or head_ref.startswith("hotfix/")):
+              raise SystemExit(f"Branch de origem inválida para release: {head_ref}")
+
+          raw_tags = subprocess.check_output(["git", "tag", "-l", "rel-*"], text=True).splitlines()
+          versions = []
+          for tag in raw_tags:
+              match = re.fullmatch(r"rel-(\d+)\.(\d+)\.(\d+)", tag.strip())
+              if match:
+                  versions.append((int(match.group(1)), int(match.group(2)), int(match.group(3))))
+
+          if not versions:
+              next_tag = "rel-1.0.0"
+          else:
+              major, minor, patch = max(versions)
+              if head_ref.startswith("release/"):
+                  next_tag = f"rel-{major}.{minor + 1}.0"
+              else:
+                  next_tag = f"rel-{major}.{minor}.{patch + 1}"
+
+          print(f"Branch de origem: {head_ref} -> Próxima tag: {next_tag}")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"next_tag={next_tag}\n")
+          EOF
+
+      - name: Criar e publicar tag anotada no repositório
+        env:
+          NEXT_TAG: ${{ steps.calc.outputs.next_tag }}
+          HEAD_REF: ${{ github.head_ref }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$NEXT_TAG" -m "Release $NEXT_TAG gerada a partir de $HEAD_REF (PR #$PR_NUMBER)"
+          git push origin "$NEXT_TAG"

@@ -1,5 +1,5 @@
 from decimal import Decimal
-from typing import Optional
+from typing import Optional, Dict
 
 from app.repositories.produto_repository import Produto, ProdutoRepository
 
@@ -18,6 +18,7 @@ class ProdutoNaoEncontradoError(Exception):
 class EstoqueInsuficienteError(Exception):
     """Lançada quando não há estoque suficiente para a operação."""
 
+
 class EstoqueService:
     def __init__(self, repository: Optional[ProdutoRepository] = None) -> None:
         self._repository = repository if repository is not None else ProdutoRepository()
@@ -30,8 +31,11 @@ class EstoqueService:
             raise DadosInvalidosError("O campo 'preco' deve ser um número decimal válido.")
 
         preco_decimal = preco if isinstance(preco, Decimal) else Decimal(str(preco))
-        if not preco_decimal.is_finite() or preco_decimal < 0:
+        if not preco_decimal.is_finite():
             raise DadosInvalidosError("O campo 'preco' deve ser um número decimal válido.")
+
+        if preco_decimal < 0:
+            raise DadosInvalidosError("O campo 'preco' não pode ser negativo.")
 
         if self._repository.existe(codigo):
             raise ProdutoJaExisteError(f"Já existe produto com o código {codigo}.")
@@ -60,7 +64,7 @@ class EstoqueService:
             raise DadosInvalidosError("O campo 'quantidade' deve ser um número inteiro.")
 
         if quantidade <= 0:
-            raise DadosInvalidosError("O campo 'quantidade' deve ser um número inteiro positivo.")
+            raise DadosInvalidosError("O campo 'quantidade' deve ser maior que zero.")
 
         produto = self._repository.buscar_por_codigo(codigo)
 
@@ -79,7 +83,7 @@ class EstoqueService:
             raise DadosInvalidosError("A quantidade deve ser um número inteiro.")
 
         if quantidade <= 0:
-            raise DadosInvalidosError("A quantidade deve ser maior que zero.")
+            raise DadosInvalidosError("O campo 'quantidade' deve ser maior que zero.")
 
         produto = self.buscar_produto(codigo)
 
@@ -117,9 +121,7 @@ class EstoqueService:
                 raise DadosInvalidosError("O campo 'quantidade' deve ser um número inteiro.")
 
             if quantidade <= 0:
-                raise DadosInvalidosError(
-                    "O campo 'quantidade' deve ser um número inteiro positivo."
-                )
+                raise DadosInvalidosError("O campo 'quantidade' deve ser maior que zero.")
 
             itens_validados.append((codigo, quantidade))
 
@@ -133,9 +135,8 @@ class EstoqueService:
                     )
                 produtos_por_codigo[codigo] = produto
 
-        # Validar o estoque de todos os produtos antes de realizar a venda.
-        quantidades_por_codigo = {}
 
+        quantidades_por_codigo: Dict[int, int] = {}
         for codigo, quantidade in itens_validados:
             quantidades_por_codigo[codigo] = (
                 quantidades_por_codigo.get(codigo, 0) + quantidade
@@ -144,11 +145,11 @@ class EstoqueService:
         for codigo, quantidade_total in quantidades_por_codigo.items():
             produto = produtos_por_codigo[codigo]
 
+
             if produto.estoque < quantidade_total:
                 raise EstoqueInsuficienteError(
                     f"Estoque insuficiente para o produto {codigo}"
                 )
-            
         total = Decimal("0")
         itens_resposta = []
         for codigo, quantidade in itens_validados:
