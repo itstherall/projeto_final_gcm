@@ -99,3 +99,28 @@ def test_api_reajuste_produtos_importados_retorna_200(client) -> None:
     assert dados[0]["codigo"] == 502
     assert dados[0]["tipo"] == "IMPORTADO"
     assert dados[0]["preco"] == 221.0
+
+def test_api_cadastrar_produto_com_estoque_inicial(client) -> None:
+    # Cadastro com estoque inicial informado -> 201
+    resp_com_estoque = client.post(
+        "/loja/produto",
+        json={"codigo": 601, "preco": 59.90, "tipo": "NORMAL", "estoque": 20},
+    )
+    assert resp_com_estoque.status_code == 201
+    assert resp_com_estoque.get_json()["estoque"] == 20
+
+    # Cadastro sem informar estoque -> 201 com estoque 0
+    resp_sem_estoque = client.post(
+        "/loja/produto",
+        json={"codigo": 602, "preco": 39.90},
+    )
+    assert resp_sem_estoque.status_code == 201
+    assert resp_sem_estoque.get_json()["estoque"] == 0
+
+    # Cadastro com estoque inicial negativo -> 400 e produto não cadastrado
+    resp_negativo = client.post(
+        "/loja/produto",
+        json={"codigo": 603, "preco": 49.90, "estoque": -5},
+    )
+    assert resp_negativo.status_code == 400
+    assert client.get("/loja/produto/603/estoque").status_code == 404
